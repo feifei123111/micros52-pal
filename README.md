@@ -10,3 +10,7 @@ Substring". `main.ts` (Node 22, no dependencies) reads the one file in
 with Manacher's algorithm in linear time, and writes one integer per
 line to the matching file in `/output`. Characters compare exactly:
 case, spaces and punctuation all count.
+
+Revision note: radii now use the odd/even Manacher formulation and
+compare UTF-16 code units directly, so characters beyond Latin-1
+can no longer alias each other the way a byte array allowed.

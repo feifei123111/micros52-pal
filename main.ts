@@ -1,33 +1,41 @@
-import * as f from 'fs'
+import * as fs from 'fs'
 
-// Longest palindromic substring length per line, Manacher's algorithm:
-// one linear pass over the line with separators interleaved, tracking
-// the rightmost reach so each centre starts from its mirror's radius.
-function longest(s: string): number {
+// Longest palindromic substring length for every input line.
+// Manacher radii in the odd/even formulation: d[i] reuses the mirror
+// centre inside the rightmost palindrome found so far, so the scan
+// stays linear even on a line of one repeated character. Characters
+// compare as UTF-16 code units, so nothing outside Latin-1 can alias.
+function longestSpan(s: string): number {
   const n = s.length
   if (n < 2) return n
-  // t = # s0 # s1 # ... # sn-1 #  (length 2n+1); radii in t map back
-  // to palindrome lengths in s directly.
-  const t = new Uint8Array(2 * n + 1)
-  for (let i = 0; i < n; i++) t[2 * i + 1] = s.charCodeAt(i)
-  const rad = new Int32Array(2 * n + 1)
-  let centre = 0, reach = 0, best = 1
-  for (let i = 0; i < t.length; i++) {
-    let k = i < reach ? Math.min(rad[2 * centre - i], reach - i) : 0
-    while (i - k - 1 >= 0 && i + k + 1 < t.length &&
-           t[i - k - 1] === t[i + k + 1]) k++
-    rad[i] = k
-    if (i + k > reach) { centre = i; reach = i + k }
-    if (k > best) best = k
-    if (best === n) break // whole line is a palindrome; cannot improve
+  const d = new Int32Array(n)
+  let best = 1
+  // Odd lengths: d[i] = radius count, palindrome s[i-d[i]+1 .. i+d[i]-1].
+  let lo = 0
+  let hi = -1
+  for (let i = 0; i < n; i++) {
+    let k = i > hi ? 1 : Math.min(d[lo + hi - i], hi - i + 1)
+    while (i - k >= 0 && i + k < n && s[i - k] === s[i + k]) k++
+    d[i] = k
+    if (i + k - 1 > hi) { lo = i - k + 1; hi = i + k - 1 }
+    if (2 * k - 1 > best) best = 2 * k - 1
+  }
+  if (best === n) return n
+  // Even lengths: d[i] = radius, palindrome s[i-d[i] .. i+d[i]-1].
+  lo = 0
+  hi = -1
+  for (let i = 0; i < n; i++) {
+    let k = i > hi ? 0 : Math.min(d[lo + hi - i + 1], hi - i + 1)
+    while (i - k - 1 >= 0 && i + k < n && s[i - k - 1] === s[i + k]) k++
+    d[i] = k
+    if (i + k - 1 > hi) { lo = i - k; hi = i + k - 1 }
+    if (2 * k > best) best = 2 * k
   }
   return best
 }
 
-const name = f.readdirSync('/input')[0]
-const text = f.readFileSync('/input/' + name, 'utf8')
-const lines = text.split('\n')
-if (lines[lines.length - 1] === '') lines.pop()
-const answers = lines.map((line) => longest(line))
-f.writeFileSync('/output/' + name.slice(0, -2) + 'out',
-                answers.join('\n') + '\n')
+const [file] = fs.readdirSync('/input')
+const body = fs.readFileSync('/input/' + file, 'utf8')
+const rows = body === '' ? [] : body.replace(/\n$/, '').split('\n')
+const out = rows.map((row) => longestSpan(row)).join('\n')
+fs.writeFileSync('/output/' + file.slice(0, -2) + 'out', out + '\n')
